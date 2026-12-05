@@ -98,7 +98,7 @@ public class MainActivity extends Activity implements RecognitionListener, TextT
             askCallPermissions();
         }
         if (key().isEmpty()) {
-            addSys("Shuru karne ke liye upar ⚙ dabayein aur apni Gemini key daalein (aistudio.google.com/apikey).");
+            addSys("Shuru karne ke liye upar ⚙ dabayein aur apni Gemini key daalein (aistudio.google.com/apikey). Ya key copy karke seedha neeche likhne wali jagah paste karke bhej dein.");
         }
     }
 
@@ -146,7 +146,13 @@ public class MainActivity extends Activity implements RecognitionListener, TextT
         gear.setTextColor(INK);
         gear.setPadding(dp(14), dp(6), dp(14), dp(6));
         gear.setBackground(round(LINE, 12));
-        gear.setOnClickListener(v -> openSettings());
+        gear.setOnClickListener(v -> {
+            try {
+                openSettings();
+            } catch (Throwable t) {
+                addSys("Settings nahi khuli: " + t + " - key seedha neeche likh kar bhej dein (AIza...)");
+            }
+        });
         top.addView(gear);
         root.addView(top);
 
@@ -496,6 +502,20 @@ public class MainActivity extends Activity implements RecognitionListener, TextT
     private void send(String text) {
         if (tts != null) tts.stop();
         String low = text.toLowerCase(Locale.ROOT).trim();
+        String raw = text.trim();
+        if (raw.startsWith("AIza") && raw.length() >= 30 && !raw.contains(" ")) {   // chat mein key = save
+            prefs.edit().putString("key", raw).apply();
+            addSys("🔑 Gemini key save ho gayi ✅ Ab mujh se kuch bhi poochiye!");
+            say("شکریہ! اب میں ہر بات کا جواب دوں گی۔ ||| Shukriya! Ab main har baat ka jawab dungi.");
+            return;
+        }
+        if (low.startsWith("mera naam ") && low.split(" ").length <= 4) {
+            String nm = raw.substring(10).trim();
+            if (!nm.isEmpty()) {
+                prefs.edit().putString("user", nm).apply();
+                addSys("Naam save: " + nm);
+            }
+        }
         addBubble("Aap", text, true);
         if (low.equals("chup") || low.equals("bas") || low.equals("stop") || low.contains("chup ho jao")) {
             handsFree = false;
