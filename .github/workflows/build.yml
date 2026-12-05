@@ -16,8 +16,7 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - name: Android SDK
-        uses: android-actions/setup-android@v3
+
 
       - name: APK build
         run: |
