@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="MayaTheme" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/maya_bg</item>
+        <item name="android:statusBarColor">@color/maya_bg</item>
+        <item name="android:navigationBarColor">@color/maya_bg</item>
+        <item name="android:colorAccent">@color/maya_rose</item>
+    </style>
+</resources>
