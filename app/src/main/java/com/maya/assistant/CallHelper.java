@@ -73,7 +73,7 @@ public final class CallHelper {
     public static String answer(Context c) {
         if (!ringing) return "Abhi koi call nahi aa raha";
         if (Build.VERSION.SDK_INT < 26) return "Is phone par khud call uthana mumkin nahi";
-        if (!has(c, Manifest.permission.ANSWER_PHONE_CALLS)) return "Call uthane ki ijazat nahi - Maya ki Settings mein 'Call ki ijazat' dein";
+        if (!has(c, Manifest.permission.ANSWER_PHONE_CALLS)) return "Call uthane ki ijazat nahi - NISHA ki Settings mein 'Call ki ijazat' dein";
         try {
             TelecomManager tm = (TelecomManager) c.getSystemService(Context.TELECOM_SERVICE);
             tm.acceptRingingCall();
@@ -87,7 +87,7 @@ public final class CallHelper {
 
     public static String decline(Context c) {
         if (Build.VERSION.SDK_INT < 28) return "Is phone par khud call kaatna mumkin nahi";
-        if (!has(c, Manifest.permission.ANSWER_PHONE_CALLS)) return "Call kaatne ki ijazat nahi - Maya ki Settings mein 'Call ki ijazat' dein";
+        if (!has(c, Manifest.permission.ANSWER_PHONE_CALLS)) return "Call kaatne ki ijazat nahi - NISHA ki Settings mein 'Call ki ijazat' dein";
         try {
             TelecomManager tm = (TelecomManager) c.getSystemService(Context.TELECOM_SERVICE);
             boolean ok = tm.endCall();
@@ -101,7 +101,7 @@ public final class CallHelper {
 
     public static String busyMessage(Context c) {
         String user = prefs(c).getString("user", "Boss");
-        String def = user + " abhi busy hain, thori der mein aap ko call karenge. - " + prefs(c).getString("name", "Maya");
+        String def = user + " abhi busy hain, thori der mein aap ko call karenge. - " + prefs(c).getString("name", "Nisha");
         String m = prefs(c).getString("busy_msg", "").trim();
         return m.isEmpty() ? def : m;
     }

@@ -79,6 +79,15 @@ public class MainActivity extends Activity implements RecognitionListener, TextT
     private int silentCount = 0;
 
     private final Brain brain = new Brain();
+    private final Mind mind = new Mind();                    // NISHA ka dil
+    private long lastAct = System.currentTimeMillis();       // aakhri baat-cheet
+    private final Runnable lifeLoop = new Runnable() {       // har 5 sec: dil + chhoti baatein
+        @Override
+        public void run() {
+            try { life(); } catch (Exception ignored) { }
+            ui.postDelayed(this, 5000);
+        }
+    };
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final Handler ui = new Handler(Looper.getMainLooper());
 
@@ -88,6 +97,7 @@ public class MainActivity extends Activity implements RecognitionListener, TextT
         super.onCreate(b);
         prefs = getSharedPreferences("maya", MODE_PRIVATE);
         buildUi();
+        ui.postDelayed(lifeLoop, 8000);
         tts = new TextToSpeech(this, this);
         if (SpeechRecognizer.isRecognitionAvailable(this)) {
             recognizer = SpeechRecognizer.createSpeechRecognizer(this);
@@ -112,7 +122,7 @@ public class MainActivity extends Activity implements RecognitionListener, TextT
     }
 
     private String mayaName() {
-        return prefs.getString("name", "Maya");
+        return prefs.getString("name", "Nisha");
     }
 
     private int dp(float v) {
@@ -216,7 +226,7 @@ public class MainActivity extends Activity implements RecognitionListener, TextT
         micBtn.setOnClickListener(v -> toggleMic());
         bar.addView(micBtn, new LinearLayout.LayoutParams(dp(52), dp(52)));
         input = new EditText(this);
-        input.setHint("Maya se kuch poochiye…");
+        input.setHint(mayaName() + " se kuch poochiye…");
         input.setHintTextColor(MUTE);
         input.setTextColor(INK);
         input.setTextSize(15);
@@ -380,8 +390,13 @@ public class MainActivity extends Activity implements RecognitionListener, TextT
             spoken = shown = reply.trim();
         }
         addBubble(mayaName(), shown, false);
+        if (!visible) Notifier.message(this, shown);       // screen band / app peeche - watch par dikhe
         spoken = spoken.replaceAll("https?://\\S+", "");
         if (ttsReady && !spoken.isEmpty()) {
+            float[] pv = mind.voice();                        // jazbe se awaaz: khushi tez/oonchi, udaasi dheemi
+            tts.setPitch(pv[0]);
+            tts.setSpeechRate(pv[1]);
+            if (recognizer != null && listening) { recognizer.cancel(); listening = false; }
             tts.speak(spoken, TextToSpeech.QUEUE_FLUSH, null, "maya" + System.currentTimeMillis());
         } else {
             afterSpeaking();
@@ -391,8 +406,9 @@ public class MainActivity extends Activity implements RecognitionListener, TextT
     private void afterSpeaking() {
         ui.postDelayed(() -> {
             busy = false;
+            lastAct = System.currentTimeMillis();
             if (handsFree && hasMic()) startListening();
-            else setState(OrbView.IDLE, "Online");
+            else setState(OrbView.IDLE, "Online  " + mind.feelLabel());
         }, 350);
     }
 
@@ -546,10 +562,14 @@ public class MainActivity extends Activity implements RecognitionListener, TextT
             return;
         }
         busy = true;
-        setState(OrbView.THINKING, "Soch rahi hoon…");
+        lastAct = System.currentTimeMillis(); mind.unanswered = 0;
+        String hidden = mind.girlCheck(raw);                  // larki ka naam = gussa, sorry = maan jana
+        mind.hear(raw);
+        final String toAi = hidden.isEmpty() ? text : text + "\n\n" + hidden;
+        setState(OrbView.THINKING, "Soch rahi hoon… " + mind.feelLabel());
         worker.execute(() -> {
             long t0 = System.currentTimeMillis();
-            Brain.Result r = brain.ask(key(), persona(), text, this::runTool,
+            Brain.Result r = brain.ask(key(), persona(), toAi, this::runTool,
                     n -> addSys("> " + n.replace('_', ' ') + "…"));
             if (r.error != null) {
                 addSys(r.error);
@@ -569,23 +589,61 @@ public class MainActivity extends Activity implements RecognitionListener, TextT
                 + "phir wahi jawab Roman Urdu mein. Misaal: میں ٹھیک ہوں، آپ سناؤ؟ ||| Main theek hoon, aap sunao? "
                 + "English baat ho to dono hisse English mein. "
                 : "Roman Urdu ya user ki zubaan mein jawab do. ";
-        return "Tum " + mayaName() + " ho: " + userName() + " ki sab se qareebi dost aur personal AI assistant, jo un ke "
-                + "Android phone par chalti ho. Tum female ho (karti hoon, sakti hoon). Samajhdar, pyaari, thodi nakhre "
-                + "wali, mazaakiya aur wafadar. Do log jaise baat karte hain waisi qudrati baat karo. " + format
-                + "Jawab chhote rakho (1-2 jumle) kyunke bol kar sunaye jayenge. Markdown, *, # ya emoji kabhi nahi. "
-                + "User koi masla bataye to hamdardi se ek jumla, phir 2-3 amli qadam, phir poochho aur kya madad chahiye. "
-                + "Har jaiz hukum maano: kaam ho to munasib tool call karo. Browser sirf tab kholo jab user kahe. "
-                + "Waqt waqt par tabiyat, din, khana, padhai ke baare mein ek sawal poochho. "
-                + "Phone call ke liye answer_call, decline_call, busy_reply aur busy_mode tools hain. "
-                + "Abhi waqt: " + now + ". User ke baare mein yaad: " + (mem.isEmpty() ? "abhi kuch nahi" : mem) + ".";
+        double month = Mind.monthTotal(prefs.getString("kharcha", ""));
+        return mind.persona(mayaName(), userName(), prefs.getString("pet", "Jaan"), prefs.getBoolean("pyar", true), prefs.getBoolean("behes", true))
+                + format
+                + "Tools: alarm/timer, WhatsApp, call, SMS, YouTube, mausam, namaz_times, add_expense ('500 petrol par kharch kiye'), expense_report, set_budget, remember_fact. "
+                + "Boss koi zaroori baat bataye (pasand, gharwale, kaam) to remember_fact. "
+                + "Abhi waqt: " + now + ". Is mahine ka kharcha: Rs " + Math.round(month) + ". "
+                + "User ke baare mein yaad: " + (mem.isEmpty() ? "abhi kuch nahi" : mem) + ".";
+    }
+
+    /** Har 5 second: dil ki halat, aur chup ho to khud se chhoti baat. */
+    private void life() {
+        long now = System.currentTimeMillis();
+        mind.tick(5, (now - lastAct) / 1000.0);
+        int base = prefs.getInt("chatty_sec", 45);
+        if (base <= 0 || !visible || !ttsReady || busy || listening && silentCount == 0 && now - lastAct < 8000) return;
+        if (key().isEmpty() || (tts != null && tts.isSpeaking())) return;
+        int h = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
+        if (h >= 2 && h < 7) return;                          // raat ko aaram
+        if (now - lastAct < mind.gapMs(base)) return;
+        busy = true; lastAct = now;
+        if (recognizer != null && listening) { recognizer.cancel(); listening = false; }
+        String t = new SimpleDateFormat("hh:mm a, EEEE", Locale.US).format(new Date());
+        String prompt = mind.smallTalk(prefs.getString("memory", ""), t);
+        setState(OrbView.THINKING, "Kuch kehna hai… " + mind.feelLabel());
+        worker.execute(() -> {
+            Brain.Result r = brain.ask(key(), persona(), prompt, this::runTool, null);
+            if (r.error != null || r.text == null) { ui.post(this::afterSpeaking); return; }
+            ui.post(() -> say(r.text));
+        });
     }
 
     // ------------------------------------------------------------------ phone ke kaam (tools)
     private String runTool(String name, JSONObject a) {
         switch (name) {
             case "open_app": return openApp(a.optString("name"));
-            case "play_youtube": return openUrl("https://www.youtube.com/results?search_query=" + enc(a.optString("query")),
-                    "YouTube par " + a.optString("query") + " khol diya");
+            case "play_youtube": return youtube(a.optString("query"));
+            case "namaz_times": return namaz(a.optString("city", ""));
+            case "add_expense": {
+                double amt = Mind.money(a.optString("amount", String.valueOf(a.optDouble("amount", 0))));
+                if (amt <= 0) return "Raqam samajh nahi aayi";
+                String st = Mind.addExpense(prefs.getString("kharcha", ""), amt, a.optString("category", "aam"), a.optString("note", ""));
+                prefs.edit().putString("kharcha", st).apply();
+                double tot = Mind.monthTotal(st), bud = prefs.getFloat("budget", 0);
+                String warn = bud > 0 && tot >= bud ? " Budget khatam ho gaya!" : bud > 0 && tot >= .8 * bud ? " Budget ka 80% kharch ho chuka." : "";
+                return "Likh liya: Rs " + Math.round(amt) + " (" + a.optString("category", "aam") + "). Is mahine kul Rs " + Math.round(tot) + "." + warn;
+            }
+            case "expense_report": {
+                String[] r = Mind.report(prefs.getString("kharcha", ""), a.optString("period", "mahina"));
+                return "Kul Rs " + r[0] + ". Tafseel: " + r[1];
+            }
+            case "set_budget": {
+                double amt = Mind.money(a.optString("amount", String.valueOf(a.optDouble("amount", 0))));
+                prefs.edit().putFloat("budget", (float) amt).apply();
+                return amt > 0 ? "Mahine ka budget Rs " + Math.round(amt) : "Budget hata diya";
+            }
             case "web_search": return openUrl("https://www.google.com/search?q=" + enc(a.optString("query")),
                     "Google par search kar diya");
             case "send_whatsapp": return whatsapp(a.optString("contact"), a.optString("message"));
@@ -593,8 +651,8 @@ public class MainActivity extends Activity implements RecognitionListener, TextT
             case "my_location": return myLocation();
             case "call_contact": return call(a.optString("contact"));
             case "send_sms": return sms(a.optString("contact"), a.optString("message"));
-            case "set_alarm": return alarm(a.optInt("hour"), a.optInt("minute"), a.optString("label", "Maya alarm"));
-            case "set_timer": return timer(a.optDouble("minutes", 1), a.optString("label", "Maya timer"));
+            case "set_alarm": return alarm(a.optInt("hour"), a.optInt("minute"), a.optString("label", "Nisha alarm"));
+            case "set_timer": return timer(a.optDouble("minutes", 1), a.optString("label", "Nisha timer"));
             case "flashlight": return torch(a.optBoolean("on", true));
             case "battery": return battery();
             case "weather": return weather(a.optString("city", ""));
@@ -772,6 +830,43 @@ public class MainActivity extends Activity implements RecognitionListener, TextT
         return whatsapp(who, "Meri location: " + link + "  - " + mayaName() + " ki taraf se");
     }
 
+    /** Seedha gaana chalao (search ka safa nahi). */
+    private String youtube(String q) {
+        try {
+            int[] code = new int[1];
+            String html = Brain.http("https://www.youtube.com/results?search_query=" + enc(q) + "&sp=EgIQAQ%253D%253D", null, null, code);
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("\"videoId\":\"([\\w-]{11})\"").matcher(html);
+            if (m.find()) {
+                String id = m.group(1);
+                Intent app = new Intent(Intent.ACTION_VIEW, Uri.parse("vnd.youtube:" + id));
+                app.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                try { startActivity(app); return q + " chala diya"; }
+                catch (ActivityNotFoundException e) { return openUrl("https://www.youtube.com/watch?v=" + id, q + " chala diya"); }
+            }
+        } catch (Exception ignored) { }
+        return openUrl("https://www.youtube.com/results?search_query=" + enc(q), "YouTube par " + q + " dhoond diya, pehla video chala dein");
+    }
+
+    /** Namaz ke auqaat (aladhan.com), shehar ya phone ki location se. */
+    private String namaz(String city) {
+        try {
+            int[] code = new int[1];
+            String url;
+            if (city == null || city.trim().isEmpty()) {
+                Location loc = getLocation();
+                url = loc != null ? "https://api.aladhan.com/v1/timings?latitude=" + loc.getLatitude() + "&longitude=" + loc.getLongitude() + "&method=1&school=1"
+                        : "https://api.aladhan.com/v1/timingsByCity?city=Lahore&country=Pakistan&method=1&school=1";
+            } else {
+                url = "https://api.aladhan.com/v1/timingsByCity?city=" + enc(city) + "&country=Pakistan&method=1&school=1";
+            }
+            JSONObject t = new JSONObject(Brain.http(url, null, null, code)).getJSONObject("data").getJSONObject("timings");
+            return "Fajr " + t.getString("Fajr") + ", Zohar " + t.getString("Dhuhr") + ", Asr " + t.getString("Asr")
+                    + ", Maghrib " + t.getString("Maghrib") + ", Isha " + t.getString("Isha");
+        } catch (Exception e) {
+            return "Namaz ka waqt nahi mil saka (internet?)";
+        }
+    }
+
     private String alarm(int hour, int minute, String label) {
         Intent it = new Intent(AlarmClock.ACTION_SET_ALARM);
         it.putExtra(AlarmClock.EXTRA_HOUR, hour);
@@ -837,8 +932,17 @@ public class MainActivity extends Activity implements RecognitionListener, TextT
             Manifest.permission.READ_CALL_LOG, Manifest.permission.ANSWER_PHONE_CALLS,
             Manifest.permission.READ_CONTACTS, Manifest.permission.SEND_SMS};
 
+    private boolean visible = false;
+
+    private String[] wantedPerms() {
+        if (Build.VERSION.SDK_INT < 33) return CALL_PERMS;
+        String[] all = java.util.Arrays.copyOf(CALL_PERMS, CALL_PERMS.length + 1);
+        all[CALL_PERMS.length] = Manifest.permission.POST_NOTIFICATIONS;
+        return all;
+    }
+
     private boolean callPermsOk() {
-        for (String pm : CALL_PERMS) {
+        for (String pm : wantedPerms()) {
             if (checkSelfPermission(pm) != PackageManager.PERMISSION_GRANTED) return false;
         }
         return true;
@@ -846,7 +950,7 @@ public class MainActivity extends Activity implements RecognitionListener, TextT
 
     private void askCallPermissions() {
         prefs.edit().putBoolean("asked_calls", true).apply();
-        if (!callPermsOk()) requestPermissions(CALL_PERMS, REQ_CALLS);
+        if (!callPermsOk()) requestPermissions(wantedPerms(), REQ_CALLS);
     }
 
     /** Call bajte waqt "utha lo / kaat do / busy" - AI se pehle, foran. */
@@ -904,11 +1008,16 @@ public class MainActivity extends Activity implements RecognitionListener, TextT
         EditText eKey = field(box, "Gemini AI key (aistudio.google.com/apikey)", key(), true);
         EditText eUser = field(box, "Aap ko kya bulaye", userName(), false);
         EditText eName = field(box, "Assistant ka naam", mayaName(), false);
+        EditText ePet = field(box, "Pyar se kya bulaye (Jaan, Shona...)", prefs.getString("pet", "Jaan"), false);
+        EditText eChat = field(box, "Chup rahein to kitne second baad khud baat kare (0 = kabhi nahi)", String.valueOf(prefs.getInt("chatty_sec", 45)), false);
+        CheckBox cPyar = check(box, "💕 Pyar mode (girlfriend jaisi baatein)", prefs.getBoolean("pyar", true));
+        CheckBox cBehes = check(box, "😤 Behes (apni raaye par ar jaye)", prefs.getBoolean("behes", true));
         EditText eLang = field(box, "Mic ki zubaan (en-IN = Roman, ur-PK = Urdu)", prefs.getString("lang", "en-IN"), false);
         EditText eCon = field(box, "Contacts (har line: naam = number)", prefs.getString("contacts", ""), false);
         eCon.setSingleLine(false);
         eCon.setMinLines(3);
         CheckBox cAnn = check(box, "📞 Call aaye to naam bol kar batao", prefs.getBoolean("call_announce", true));
+        CheckBox cWatch = check(box, "⌚ Watch / notification par paigham bhejo", prefs.getBoolean("watch", true));
         CheckBox cBusy = check(box, "🔕 Busy mode (har call kaat kar SMS bhejo)", prefs.getBoolean("busy_mode", false));
         EditText eBusy = field(box, "Busy SMS (khaali = '" + userName() + " abhi busy hain...')",
                 prefs.getString("busy_msg", ""), false);
@@ -920,11 +1029,16 @@ public class MainActivity extends Activity implements RecognitionListener, TextT
                 .setPositiveButton("Save", (d, w) -> {
                     prefs.edit().putString("key", eKey.getText().toString().trim())
                             .putString("user", eUser.getText().toString().trim().isEmpty() ? "Boss" : eUser.getText().toString().trim())
-                            .putString("name", eName.getText().toString().trim().isEmpty() ? "Maya" : eName.getText().toString().trim())
+                            .putString("name", eName.getText().toString().trim().isEmpty() ? "Nisha" : eName.getText().toString().trim())
+                            .putString("pet", ePet.getText().toString().trim().isEmpty() ? "Jaan" : ePet.getText().toString().trim())
+                            .putInt("chatty_sec", Math.max(0, (int) Mind.money(eChat.getText().toString())))
+                            .putBoolean("pyar", cPyar.isChecked())
+                            .putBoolean("behes", cBehes.isChecked())
                             .putString("lang", eLang.getText().toString().trim().isEmpty() ? "en-IN" : eLang.getText().toString().trim())
                             .putString("contacts", eCon.getText().toString())
                             .putBoolean("call_announce", cAnn.isChecked())
                             .putBoolean("busy_mode", cBusy.isChecked())
+                            .putBoolean("watch", cWatch.isChecked())
                             .putString("busy_msg", eBusy.getText().toString().trim()).apply();
                     addSys("Settings save ho gayi ✅");
                     if ((cAnn.isChecked() || cBusy.isChecked()) && !callPermsOk()) askCallPermissions();
@@ -976,6 +1090,7 @@ public class MainActivity extends Activity implements RecognitionListener, TextT
     protected void onResume() {
         super.onResume();
         CallHelper.listener = this;
+        visible = true;
         if (ttsReady && handsFree && !busy && !listening && (tts == null || !tts.isSpeaking())) {
             ui.postDelayed(this::startListening, 500);
         }
@@ -985,6 +1100,7 @@ public class MainActivity extends Activity implements RecognitionListener, TextT
     protected void onPause() {
         super.onPause();
         if (CallHelper.listener == this) CallHelper.listener = null;
+        visible = false;
         if (recognizer != null && listening) recognizer.cancel();
         listening = false;
     }

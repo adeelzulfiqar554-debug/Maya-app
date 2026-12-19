@@ -43,7 +43,8 @@ public class CallReceiver extends BroadcastReceiver {
             if (p.getBoolean("busy_mode", false)) {           // busy: kaat do aur SMS
                 if (num != null && !num.isEmpty() && !announced) {
                     announced = true;
-                    CallHelper.busyReply(c);
+                    String r = CallHelper.busyReply(c);
+                    Notifier.message(c, "🔕 " + (CallHelper.caller.isEmpty() ? num : CallHelper.caller) + " ka call: " + r);
                 }
                 return;
             }
@@ -58,6 +59,7 @@ public class CallReceiver extends BroadcastReceiver {
                 }
                 announced = true;
                 String who = CallHelper.caller;
+                Notifier.call(c, CallHelper.announcement(c, who));
                 CallHelper.Listener l = CallHelper.listener;
                 if (l != null) {                              // Maya khuli hai - wo bolegi aur sunegi
                     l.onIncomingCall(who);
@@ -73,6 +75,7 @@ public class CallReceiver extends BroadcastReceiver {
             answered = true;
             CallHelper.ringing = false;
             stopTts();
+            Notifier.clearCall(c);
             CallHelper.Listener l = CallHelper.listener;
             if (l != null) l.onCallEnded();
             return;
@@ -81,6 +84,7 @@ public class CallReceiver extends BroadcastReceiver {
         if (TelephonyManager.EXTRA_STATE_IDLE.equals(state)) {
             CallHelper.ringing = false;
             stopTts();
+            Notifier.clearCall(c);
             CallHelper.Listener l = CallHelper.listener;
             if (l != null) l.onCallEnded();
         }

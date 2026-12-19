@@ -11,7 +11,7 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 
-/** Gemini ka dimaagh - baat bhi karta hai aur tools (phone ke kaam) bhi chalata hai. */
+/** NISHA ka dimaagh (Gemini) - baat bhi karta hai aur tools (phone ke kaam) bhi chalata hai. */
 public class Brain {
 
     public interface ToolRunner {
@@ -63,7 +63,7 @@ public class Brain {
         JSONArray a = new JSONArray();
         a.put(fn("open_app", "Phone par koi app kholna (YouTube, WhatsApp, camera, settings, gallery, maps...)",
                 "name|STRING|app ka naam|1"));
-        a.put(fn("play_youtube", "YouTube par gaana/video chalana", "query|STRING|kya chalana hai|1"));
+        a.put(fn("play_youtube", "YouTube par gaana/video seedha chalana (Boss gaana sunane ko kahe)", "query|STRING|kya chalana hai|1"));
         a.put(fn("web_search", "Google par search karna, sirf jab user khud kahe", "query|STRING|search|1"));
         a.put(fn("send_whatsapp", "Kisi contact ko WhatsApp message tayyar karke kholna",
                 "contact|STRING|contact ka naam ya number|1", "message|STRING|message|1"));
@@ -89,6 +89,11 @@ public class Brain {
                 "on|BOOLEAN|true = on, false = off|1"));
         a.put(fn("remember_fact", "User ki koi zaroori baat hamesha ke liye yaad rakhna",
                 "fact|STRING|baat|1"));
+        a.put(fn("namaz_times", "Aaj ke namaz ke auqaat", "city|STRING|shehar, khali = phone ki location|0"));
+        a.put(fn("add_expense", "Boss ka kharcha likhna (jaise '500 petrol par')", "amount|STRING|raqam rupay|1",
+                "category|STRING|khana, petrol, bill, kapde, mobile, ghar, sehat, parhai, aam|0", "note|STRING|tafseel|0"));
+        a.put(fn("expense_report", "Kharche ka hisaab", "period|STRING|aaj, hafta ya mahina|0"));
+        a.put(fn("set_budget", "Mahine ka budget rakhna", "amount|STRING|rupay, 0 = hatao|1"));
         return a;
     }
 
